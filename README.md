@@ -112,7 +112,7 @@ WHERE estado = 'CONFIRMADO';
 Crear un archivo `.env` en la raíz del proyecto:
 
 ```env
-NUMERO_PRUEBA=5493764986758
+NUMERO_PRUEBA=
 N8N_URL_AGENDAR=http://127.0.0.1:5678/webhook/agendar-turno
 N8N_URL_CONSULTAR=http://127.0.0.1:5678/webhook/consultar-turnos
 N8N_URL_DISPONIBILIDAD=http://127.0.0.1:5678/webhook/disponibilidad
