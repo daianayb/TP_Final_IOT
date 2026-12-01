@@ -1,0 +1,28 @@
+{
+  "name": "tp_final_iot",
+  "version": "1.0.0",
+  "description": "🏥 Asistente Automatizado de Turnos Médicos vía IoT & Webhooks",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daianayb/TP_Final_IOT.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/daianayb/TP_Final_IOT/issues"
+  },
+  "homepage": "https://github.com/daianayb/TP_Final_IOT#readme",
+  "dependencies": {
+    "@builderbot/bot": "^1.5.2",
+    "@builderbot/provider-baileys": "^1.5.2",
+    "axios": "^1.21.1",
+    "dotenv": "^18.0.10",
+    "moment": "^2.31.0"
+  }
+}

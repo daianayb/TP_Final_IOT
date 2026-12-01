@@ -1,0 +1,7 @@
+node_modules/
+.env
+bot_sessions/
+*.log
+
+.vscode/
+bot.qr.png

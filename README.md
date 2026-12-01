@@ -1,130 +1,143 @@
-🏥 Asistente Automatizado de Turnos Médicos vía IoT & Webhooks
+# 🏥 Centro Médico San Martín — Sistema Automatizado de Turnos IoT
 
-Sistema inteligente de gestión, reserva y sincronización de citas médicas en tiempo real, integrando mensajería conversacional vía WhatsApp, orquestación basada en eventos con n8n, Google Calendar API y persistencia relacional en MySQL.
+Sistema integral de gestión y autogestión de turnos médicos desarrollado como proyecto final para **Taller de IoT** (Tecnicatura Superior en Programación e Innovación Tecnológica — INCADE).
 
-📌 1. Descripción del Problema
+Combina una **interfaz web interactiva**, un **chatbot de WhatsApp** con máquina de estados, **orquestación mediante webhooks en n8n** (desplegado sobre DietPi), persistencia relacional en **PostgreSQL 15** y sincronización bidireccional con **Google Calendar API**.
 
-La gestión de citas y reservas en consultorios médicos ambulatorios y clínicas suele estructurarse en procesos manuales que presentan ineficiencias críticas:
+---
 
-Saturación en canales de atención: En franjas horarias pico, la línea telefónica y los chats de WhatsApp colapsan, provocando demoras extensas en la confirmación de solicitudes.
+## 🏗️ Arquitectura del Sistema
 
-Falta de disponibilidad 24/7: La mayor parte de los pacientes busca agendar citas fuera de su propio horario laboral (noches y fines de semana), momento en el que el personal administrativo no está disponible.
+```text
+┌─────────────────────────┐       ┌─────────────────────────┐
+│     Portal Web (UI)     │       │   Bot WhatsApp (Node)   │
+│       index.html        │       │ BuilderBot + Baileys    │
+└────────────┬────────────┘       └────────────┬────────────┘
+             │                                 │
+             │        HTTP / JSON Webhooks     │
+             └────────────────┬────────────────┘
+                              ▼
+             ┌─────────────────────────────────┐
+             │       Orquestador: n8n          │
+             │   (Docker sobre VM DietPi)      │
+             └───────┬─────────────────┬───────┘
+                     │                 │
+        SQL Queries  │                 │  OAuth2 REST API
+                     ▼                 ▼
+      ┌──────────────────────┐   ┌──────────────────────────┐
+      │    PostgreSQL 15     │   │   Google Calendar API    │
+      │  (consultorio_iot)   │   │ (Creación / Eliminación) │
+      └──────────────────────┘   └──────────────────────────┘
+```
 
-Superposición de citas y errores de carga humana: La doble asignación de turnos por desfasaje en planillas o calendarios aislados genera salas de espera abarrotadas y horas profesionales desaprovechadas.
+---
 
-Desincronización en tiempo real: Los cambios de agenda manuales demoran en verse reflejados en los calendarios personales de los médicos, dificultando el seguimiento operativo diario.
+## ✨ Funcionalidades Principales
 
-👥 2. ¿Quién Tiene el Problema? (Actores Afectados)
+* **Canales Omnicanal Sincronizados:**
+  * **Portal Web (`index.html`):** Landing institucional del Centro Médico San Martín con chat flotante integrado, validación en tiempo real (DNI de 7–8 dígitos, teléfono de ≥10 dígitos), botones rápidos de fechas/horarios y pantalla de resumen previa a la confirmación.
+  * **Bot de WhatsApp (`app.js`):** Implementado con `@builderbot/bot` y `@builderbot/provider-baileys` mediante máquina de estados unificada, soporte para identificadores modernos `@lid` de WhatsApp y filtro de número autorizado para entornos de prueba.
+* **Ciclo Completo de Gestión (CRUD de Turnos):**
+  1. **Consulta de disponibilidad dinámica (`/webhook/disponibilidad`):** Filtra automáticamente los días reales de atención de cada profesional (Dra. Laura Martínez: Lun/Mié/Vie; Dr. Carlos Benítez: Mar/Jue; Dra. Sofía Gómez: Lun a Vie) y descarta horarios ya ocupados o pasados.
+  2. **Reserva de turnos (`/webhook/agendar-turno`):** Registra o actualiza al paciente en PostgreSQL, inserta el turno con control de concurrencia y crea el evento correspondiente en Google Calendar guardando su `google_event_id`.
+  3. **Consulta de turnos por DNI (`/webhook/consultar-turnos`):** Lista los turnos próximos confirmados del paciente.
+  4. **Cancelación de turnos (`/webhook/cancelar-turno`):** Cambia el estado del turno a `CANCELADO` en PostgreSQL (liberando el cupo inmediatamente en la agenda) y elimina el evento asociado en Google Calendar.
 
-El Paciente: Padece fricción para reservar, largas esperas para una confirmación y falta de visibilidad inmediata sobre la disponibilidad horaria real.
+---
 
-El Personal Administrativo / Recepción: Invierte gran parte de su jornada laboral en tareas mecánicas y repetitivas de respuesta a mensajes, postergando la atención personalizada en sala.
+## 🛠️ Stack Tecnológico
 
-Los Profesionales Médicos: Sufren ausentismo imprevisto (no-shows), vacíos en la agenda y desorganización de franjas de atención por falta de sincronización inmediata con sus dispositivos móviles.
+* **Frontend:** HTML5, CSS3, JavaScript (Vanilla Fetch API)
+* **Backend / Bot WhatsApp:** Node.js, `@builderbot/bot` v1.5.2, `@builderbot/provider-baileys` v1.5.2, `axios`, `dotenv`
+* **Orquestación IoT:** n8n (ejecutado en contenedor Docker sobre entorno virtualizado DietPi)
+* **Base de Datos:** PostgreSQL 15 (`consultorio_iot`)
+* **Integraciones Externas:** Google Calendar API (OAuth2)
 
-La Administración del Consultorio: Pierde pacientes frente a centros con respuesta automática inmediata y enfrenta costos operativos elevados por ineficiencia de asignación.
+---
 
-🌐 3. ¿Por Qué una Solución IoT lo Resuelve?
+## 📁 Estructura del Proyecto
 
-Una arquitectura IoT (Internet of Things) aplicada a servicios médicos (Internet of Medical Services) resuelve esta problemática convirtiendo el agendamiento en un ecosistema distribuido basado en eventos, nodos de ingesta y actuadores en la nube:
+```text
+TP_Final_IOT/
+├── index.html          # Portal web institucional + widget de chat conectado a n8n
+├── app.js              # Bot de WhatsApp (BuilderBot) con máquina de estados
+├── package.json        # Dependencias y metadatos del proyecto Node.js
+├── README.md           # Documentación del proyecto
+├── .gitignore          # Exclusión de node_modules, .env y bot_sessions
+├── .env                # Variables de entorno (no versionado)
+└── bot_sessions/       # Credenciales locales de sesión de WhatsApp (no versionado)
+```
 
-Entrada ubicua de datos (Edge Input / Endpoint): El dispositivo móvil del paciente actúa como un nodo de entrada conectado a la red. El mensaje enviado por WhatsApp viaja mediante protocolos estándar de Internet (WebSockets / HTTP POST) sin requerir la instalación de aplicaciones adicionales ni hardware propietario.
+---
 
-Orquestador desacoplado y orientado a eventos (IoT Middleware): La plataforma de automatización (n8n) funciona como un concentrador de eventos (similar a un Gateway IoT). Recibe las peticiones HTTP vía Webhooks, ejecuta validaciones de solapamiento de horarios, normaliza formatos temporales y coordina las llamadas a los servicios externos de forma asíncrona.
+## ⚙️ Instalación y Configuración
 
-Actuadores lógicos en la nube (Cloud Actuators): Mediante la API REST de Google Calendar, el evento se escribe en la infraestructura cloud y se replica en tiempo real en los dispositivos móviles, tablets o computadoras de los especialistas.
+### 1. Base de Datos (PostgreSQL)
+Crear la base de datos `consultorio_iot` y ejecutar el esquema inicial junto con la restricción de integridad para evitar doble reserva:
 
-Persistencia y Trazabilidad: Cada interacción genera un registro estructurado en MySQL, permitiendo auditoría de estados, reportes y disponibilidad sin dependencia de intervención humana.
+```sql
+CREATE TABLE profesionales (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  especialidad VARCHAR(100) NOT NULL
+);
 
-🛠️ Stack Tecnológico
+INSERT INTO profesionales (id, nombre, especialidad) VALUES
+(1, 'Dra. Laura Martínez', 'Clínica General'),
+(2, 'Dr. Carlos Benítez', 'Odontología'),
+(3, 'Dra. Sofía Gómez', 'Pediatría');
 
-Capa
+CREATE TABLE pacientes (
+  telefono VARCHAR(30) PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  dni VARCHAR(15) UNIQUE NOT NULL
+);
 
-Herramienta
+CREATE TABLE turnos (
+  id SERIAL PRIMARY KEY,
+  telefono_paciente VARCHAR(30) REFERENCES pacientes(telefono),
+  id_profesional INT REFERENCES profesionales(id),
+  fecha_hora_inicio TIMESTAMP NOT NULL,
+  estado VARCHAR(20) DEFAULT 'CONFIRMADO',
+  google_event_id VARCHAR(255)
+);
 
-Rol en la Arquitectura
+-- Evitar doble reserva activa en el mismo horario y profesional
+CREATE UNIQUE INDEX uq_turno_activo 
+ON turnos (id_profesional, fecha_hora_inicio) 
+WHERE estado = 'CONFIRMADO';
+```
 
-Canal de Interacción
+### 2. Variables de Entorno (`.env`)
+Crear un archivo `.env` en la raíz del proyecto:
 
-WhatsApp (@bot-whatsapp)
+```env
+NUMERO_PRUEBA=5493764986758
+N8N_URL_AGENDAR=http://127.0.0.1:5678/webhook/agendar-turno
+N8N_URL_CONSULTAR=http://127.0.0.1:5678/webhook/consultar-turnos
+N8N_URL_DISPONIBILIDAD=http://127.0.0.1:5678/webhook/disponibilidad
+N8N_URL_CANCELAR=http://127.0.0.1:5678/webhook/cancelar-turno
+PORT_API=3001
+```
 
-Interfaz conversacional directa mediante Baileys (conexión WebSocket vía QR).
+### 3. Ejecución del Bot de WhatsApp
+```bash
+npm install
+node app.js
+```
+Al iniciar por primera vez, escanear el código QR desde **WhatsApp → Dispositivos vinculados** (o ingresar a `http://localhost:3001`).
 
-Backend / API Bridge
+### 4. Workflows en n8n
+Configurar y publicar (`Published`) en n8n los cuatro endpoints bajo `/webhook/`:
+* `POST /disponibilidad`
+* `POST /agendar-turno`
+* `POST /consultar-turnos`
+* `POST /cancelar-turno`
 
-Node.js + Express
+Abrir `index.html` mediante un servidor local (por ejemplo, Live Server) para operar el portal web.
 
-Recepción de entradas de chat, manejo de estado conversacional y despacho HTTP.
+---
 
-Orquestador de Eventos
+## 👩‍💻 Autoría
 
-n8n
-
-Motor de workflows que expone el Webhook HTTP y procesa la lógica de agenda.
-
-Servicio de Calendario
-
-Google Calendar API v3
-
-Creación y sincronización de eventos de turnos en tiempo real mediante OAuth2.
-
-Persistencia
-
-MySQL / MariaDB
-
-Almacenamiento relacional de pacientes, profesionales y turnos confirmados.
-
-Manejo Temporal
-
-Moment.js / Luxon
-
-Tratamiento de franjas horarias, duraciones de consulta (45 min) y formatos de fecha.
-
-Protocolos de Red
-
-HTTP/REST, Webhooks, WebSockets
-
-Comunicación entre cliente móvil, backend intermedio y APIs externas.
-
-🏗️ Arquitectura del Sistema
-
-[ Paciente vía WhatsApp ]
-           │
-           ▼  (WebSockets - Baileys)
- [ Node.js: @bot-whatsapp ]
-           │
-           ▼  1. HTTP POST (Webhook Request)
-     [ n8n: Webhook Trigger ]
-           │
-    ┌──────┴─────────────────────────┐
-    ▼                                ▼
- 2. Google Calendar API           3. MySQL Database
- (Comprueba y crea evento)        (Persiste paciente y turno)
-    │                                │
-    └──────┬─────────────────────────┘
-           ▼  4. HTTP Response (JSON con estado)
- [ Node.js: @bot-whatsapp ]
-           │
-           ▼  (Mensaje de confirmación)
-[ Paciente vía WhatsApp ]
-
-
-🗄️ Esquema de Base de Datos
-
-profesionales: Almacena ID, nombre y especialidad médica.
-
-pacientes: Almacena el número de WhatsApp (telefono), nombre, DNI y obra social.
-
-turnos: Registra cada cita con clave foránea al paciente, al médico, marca temporal de inicio/fin (DATETIME), google_calendar_event_id y estado (CONFIRMADO, CANCELADO, ATENDIDO).
-
-🚀 Puesta en Marcha
-
-Prerrequisitos
-
-Node.js (v18+)
-
-MySQL / MariaDB
-
-Instancia activa de n8n
-
-Proyecto en Google Cloud con Google Calendar API habilitada y credenciales OAuth2
+Desarrollado por **Daiana Yanel Bobadilla** — Posadas, Misiones, Argentina (2026).
